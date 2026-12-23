@@ -1,0 +1,10 @@
+# secrets
+.env
+
+# working files
+.venv/
+__pycache__/
+state/
+logs/fake/
+
+# logs/phase1/ and later folders are NOT ignored on purpose: they are our proof.

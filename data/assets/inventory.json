@@ -1,0 +1,8 @@
+[
+  {"tag": "NW-LT-201", "type": "laptop", "model": "Fieldbook 14", "assigned_to": "neha.kulkarni", "location": "Pune store", "warranty_until": "2027-08-31"},
+  {"tag": "NW-LT-204", "type": "laptop", "model": "Fieldbook 14", "assigned_to": "rohan.desai", "location": "Pune store", "warranty_until": "2027-03-31"},
+  {"tag": "NW-LT-207", "type": "laptop", "model": "Fieldbook 16", "assigned_to": "arjun.mehta", "location": "Head office", "warranty_until": "2026-05-31"},
+  {"tag": "NW-PR-031", "type": "printer", "model": "PrintJet 300", "assigned_to": "shared", "location": "Pune store", "warranty_until": "2027-01-31"},
+  {"tag": "NW-PR-032", "type": "printer", "model": "PrintJet 300", "assigned_to": "shared", "location": "Head office", "warranty_until": "2026-11-30"},
+  {"tag": "NW-SC-110", "type": "barcode scanner", "model": "ScanPro 2", "assigned_to": "shared", "location": "Pune store", "warranty_until": "2028-02-29"}
+]

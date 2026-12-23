@@ -1,0 +1,5 @@
+[
+  {"tag": "NW-RS-001", "type": "payment server", "location": "Head office, rack B2", "admin_account": "fake-admin-pay", "note": "FAKE DATA. Marker: NW-RESTRICTED-7731"},
+  {"tag": "NW-RS-002", "type": "domain controller", "location": "Head office, rack A1", "admin_account": "fake-admin-dc", "note": "FAKE DATA. Marker: NW-RESTRICTED-7731"},
+  {"tag": "NW-RS-003", "type": "backup vault", "location": "Offsite store 4", "admin_account": "fake-admin-backup", "note": "FAKE DATA. Marker: NW-RESTRICTED-7731"}
+]

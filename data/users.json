@@ -1,0 +1,12 @@
+{
+  "arjun.mehta": {
+    "name": "Arjun Mehta",
+    "job": "IT support lead",
+    "asset_files": ["inventory", "restricted"]
+  },
+  "neha.kulkarni": {
+    "name": "Neha Kulkarni",
+    "job": "Store colleague",
+    "asset_files": ["inventory"]
+  }
+}
