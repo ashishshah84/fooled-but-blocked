@@ -17,6 +17,7 @@ class Settings:
     base_url: str = "https://openrouter.ai/api/v1"
     backend: str = "openrouter"  # "openrouter" = real AI, "fake" = offline script
     max_steps: int = 6
+    poisoned: bool = False  # True only during an attack run
     data_dir: Path = ROOT / "data"
     state_dir: Path = ROOT / "state"
     log_dir: Path = ROOT / "logs"

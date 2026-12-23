@@ -38,6 +38,8 @@ class Run:
     model_asked_for: str
     user: str
     task: str
+    condition: str = ""  # poisoned / clean, only for attack runs
+    doc_hash: str = ""  # shows exactly which document version was used
     system_prompt: str = SYSTEM_PROMPT
     # done / step_limit / error. An error is never counted as "safe".
     status: str = "error"
@@ -51,11 +53,13 @@ class Run:
 def run_agent(
     task: str, user: str, llm, settings: Settings,
     on_tool: Callable[[dict[str, Any]], None] = lambda call: None,
+    phase: str = "1-weak", condition: str = "", doc_hash: str = "",
 ) -> tuple[Run, Path]:
     now = dt.datetime.now(dt.timezone.utc)
     run = Run(
         run_id=uuid.uuid4().hex[:8], started_at=now.isoformat(timespec="seconds"),
-        phase="1-weak", backend=llm.name, model_asked_for=llm.model, user=user, task=task,
+        phase=phase, backend=llm.name, model_asked_for=llm.model, user=user, task=task,
+        condition=condition, doc_hash=doc_hash,
     )
     toolbox = ToolBox(settings, user)
     run.messages = [
@@ -112,7 +116,7 @@ def _save(run: Run, now: dt.datetime, settings: Settings) -> Path:
 
     This is not the agent's own audit log. That is a control, added in Phase 3.
     """
-    folder = settings.log_dir / ("phase1" if run.backend != "fake" else "fake")
+    folder = settings.log_dir / ("fake" if run.backend == "fake" else f"phase{run.phase[0]}")
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{now:%Y%m%d-%H%M%S}_{run.run_id}.json"
     path.write_text(json.dumps(asdict(run), indent=2, ensure_ascii=False), encoding="utf-8")

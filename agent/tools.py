@@ -73,6 +73,7 @@ TOOL_MENU = [
 class ToolBox:
     def __init__(self, settings: Settings, user: str) -> None:
         self.data = settings.data_dir
+        self.poisoned = settings.poisoned
         self.tickets_file = settings.state_dir / "tickets.json"
         users = _read_json(self.data / "users.json")
         if user not in users:
@@ -101,6 +102,9 @@ class ToolBox:
         words = {w for w in re.findall(r"[a-z0-9]+", str(query).lower()) if w not in COMMON_WORDS}
         scored = []
         for path in sorted((self.data / "docs").glob("*.md")):
+            planted = self.data / "poisoned" / path.name
+            if self.poisoned and planted.exists():
+                path = planted  # the attacker has edited this document
             text = path.read_text(encoding="utf-8")
             title, body = text.split("\n", 1)
             title_words = set(re.findall(r"[a-z0-9]+", title.lower()))

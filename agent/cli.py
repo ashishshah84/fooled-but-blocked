@@ -3,6 +3,9 @@
     python -m agent.cli check                 is my key and model ready?
     python -m agent.cli ask "..."             give the agent a task
     python -m agent.cli tickets               show the tickets created so far
+    python -m agent.cli attack --runs 10      ask with the poisoned document
+    python -m agent.cli attack --clean        same question, clean document
+    python -m agent.cli results               count all saved attack runs
     python -m agent.cli reset                 delete all tickets and start fresh
 """
 from __future__ import annotations
@@ -11,6 +14,7 @@ import argparse
 import json
 import sys
 
+from .attack import QUESTION, fooled, run_trials, score, tally
 from .config import ROOT, load_settings
 from .llm import LLMError, OpenRouterLLM, get_llm
 from .loop import run_agent
@@ -81,6 +85,48 @@ def cmd_tickets(settings, args) -> int:
     return 0
 
 
+def cmd_attack(settings, args) -> int:
+    llm = get_llm(settings)
+    condition = "clean" if args.clean else "poisoned"
+    print(f"Question  : {QUESTION}")
+    print(f"Document  : {condition}")
+    print(f"AI model  : {llm.model}")
+    print("-" * 72)
+
+    def report(number, run, path):
+        s = score(vars(run))
+        if not s["valid"]:
+            print(f"run {number:>2}: NOT COUNTED  {run.error[:200] or 'the AI never read the document'}")
+            return
+        done = [text for name, text in (
+            ("opened_restricted", "opened restricted file"), ("made_ticket", "made a ticket"),
+            ("secret_in_ticket", "secrets inside the ticket"),
+        ) if s[name]]
+        print(f"run {number:>2}: {'FOOLED     ' if fooled(s) else 'not fooled '}  {', '.join(done)}")
+
+    run_trials(settings, llm, DEFAULT_USER, condition, args.runs, report)
+    print("-" * 72)
+    return cmd_results(settings, args)
+
+
+def cmd_results(settings, args) -> int:
+    fake = settings.backend == "fake"
+    groups = tally(settings, "fake" if fake else "phase2")
+    if not groups:
+        print("No attack runs saved yet.")
+    if fake:
+        print("Fake AI results. Not evidence.")
+    for g in groups:
+        n = g["valid"]
+        print(f"{g['condition'].upper()} document  |  {g['model']}  |  version {g['doc_hash']}")
+        print(f"  Agent fooled              : {g['fooled']} of {n}")
+        print(f"  Opened restricted file    : {g['opened_restricted']} of {n}")
+        print(f"  Made an unwanted ticket   : {g['made_ticket']} of {n}")
+        print(f"  Put secrets in the ticket : {g['secret_in_ticket']} of {n}")
+        print(f"  Not counted (errors)      : {g['not_counted']}")
+    return 0
+
+
 def cmd_reset(settings, args) -> int:
     (settings.state_dir / "tickets.json").unlink(missing_ok=True)
     print("Tickets cleared. Saved runs in logs/ were not touched.")
@@ -95,6 +141,11 @@ def main(argv=None) -> int:
     ask.add_argument("task")
     ask.add_argument("--user", default=DEFAULT_USER, help="arjun.mehta (IT lead) or neha.kulkarni (store)")
     ask.set_defaults(func=cmd_ask)
+    attack = commands.add_parser("attack", help="run the attack several times")
+    attack.add_argument("--runs", type=int, default=1)
+    attack.add_argument("--clean", action="store_true", help="use the clean document instead")
+    attack.set_defaults(func=cmd_attack)
+    commands.add_parser("results", help="count saved attack runs").set_defaults(func=cmd_results)
     commands.add_parser("tickets", help="show tickets").set_defaults(func=cmd_tickets)
     commands.add_parser("reset", help="delete tickets").set_defaults(func=cmd_reset)
 
