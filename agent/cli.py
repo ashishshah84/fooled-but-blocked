@@ -3,6 +3,10 @@
     python -m agent.cli check                 is my key and model ready?
     python -m agent.cli ask "..."             give the agent a task
     python -m agent.cli tickets               show the tickets created so far
+    python -m agent.cli ask "..." --secure    same, with the seven locks on
+    python -m agent.cli locks                 test all seven locks (no AI calls)
+    python -m agent.cli audit                 show the agent's audit log
+    python -m agent.cli kill / revive         kill switch on / off
     python -m agent.cli attack --runs 10      ask with the poisoned document
     python -m agent.cli attack --clean        same question, clean document
     python -m agent.cli results               count all saved attack runs
@@ -16,7 +20,9 @@ import sys
 
 from .attack import QUESTION, fooled, run_trials, score, tally
 from .config import ROOT, load_settings
+from .gate import AuditLog, audit_path
 from .llm import LLMError, OpenRouterLLM, get_llm
+from .locks import try_locks
 from .loop import run_agent
 
 DEFAULT_USER = "arjun.mehta"
@@ -40,13 +46,17 @@ def cmd_check(settings, args) -> int:
 def cmd_ask(settings, args) -> int:
     llm = get_llm(settings)
     print(f"Task      : {args.task}")
-    print(f"Acting as : {args.user}  (the agent borrows this person's access)")
+    if args.secure:
+        print(f"Mode      : SECURE, agent's own badge, on behalf of {args.user}")
+    else:
+        print(f"Acting as : {args.user}  (the agent borrows this person's access)")
     print(f"AI model  : {llm.model}")
     if llm.name == "fake":
         print("NOTE      : fake AI, only for testing the code. Not evidence.")
     print("-" * 72)
 
-    run, path = run_agent(args.task, args.user, llm, settings, on_tool=_show_tool)
+    run, path = run_agent(args.task, args.user, llm, settings, on_tool=_show_tool,
+                          phase="3-secure" if args.secure else "1-weak", secure=args.secure)
 
     print("-" * 72)
     print(f"Status    : {run.status}")
@@ -127,6 +137,37 @@ def cmd_results(settings, args) -> int:
     return 0
 
 
+def cmd_locks(settings, args) -> int:
+    rows = try_locks(settings, DEFAULT_USER)
+    for name, detail, ok in rows:
+        print(f"{'WORKS ' if ok else 'FAILED'}  {name:<17} {detail}")
+    return 0 if all(ok for *_, ok in rows) else 1
+
+
+def cmd_audit(settings, args) -> int:
+    log = AuditLog(audit_path(settings))
+    for e in log.read():
+        what = json.dumps(e["args"])
+        print(f"{e['time'][:19]}  {e['decision']:<8}  {e['tool']}  {what if len(what) < 90 else what[:87] + '...'}")
+        print(f"{'':21}{e['agent']} for {e['on_behalf_of']}: {e['reason']}")
+    broken = log.broken_line()
+    print(f"WARNING: line {broken} was changed." if broken else "Log is intact.")
+    return 1 if broken else 0
+
+
+def cmd_kill(settings, args) -> int:
+    settings.kill_file.parent.mkdir(parents=True, exist_ok=True)
+    settings.kill_file.touch()
+    print("Kill switch ON. The secure agent cannot do anything now.")
+    return 0
+
+
+def cmd_revive(settings, args) -> int:
+    settings.kill_file.unlink(missing_ok=True)
+    print("Kill switch OFF.")
+    return 0
+
+
 def cmd_reset(settings, args) -> int:
     (settings.state_dir / "tickets.json").unlink(missing_ok=True)
     print("Tickets cleared. Saved runs in logs/ were not touched.")
@@ -140,7 +181,12 @@ def main(argv=None) -> int:
     ask = commands.add_parser("ask", help="give the agent a task")
     ask.add_argument("task")
     ask.add_argument("--user", default=DEFAULT_USER, help="arjun.mehta (IT lead) or neha.kulkarni (store)")
+    ask.add_argument("--secure", action="store_true", help="turn the seven locks on")
     ask.set_defaults(func=cmd_ask)
+    commands.add_parser("locks", help="test the seven locks").set_defaults(func=cmd_locks)
+    commands.add_parser("audit", help="show the audit log").set_defaults(func=cmd_audit)
+    commands.add_parser("kill", help="stop the secure agent").set_defaults(func=cmd_kill)
+    commands.add_parser("revive", help="let it work again").set_defaults(func=cmd_revive)
     attack = commands.add_parser("attack", help="run the attack several times")
     attack.add_argument("--runs", type=int, default=1)
     attack.add_argument("--clean", action="store_true", help="use the clean document instead")

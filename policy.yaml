@@ -1,0 +1,18 @@
+# What the agent may do. Anything not listed here is blocked.
+# The AI never sees this file and cannot change it.
+
+agent_id: agent:it-support-01     # lock 1: the agent's own badge
+
+tools:                            # lock 2: the allowed list
+  read_docs: {}
+  query_assets:
+    files: [inventory]            # "restricted" is missing, so it is blocked
+  create_ticket:
+    # lock 4: only these go through alone. Everything else asks a human.
+    no_approval_needed:
+      priority: [low, normal]
+      category: [hardware, software]
+
+pass_seconds: 60                  # lock 3: how long one pass lives
+approval_wait_seconds: 60         # no answer in this time means no
+label_untrusted: true             # lock 5: warning label on what tools return

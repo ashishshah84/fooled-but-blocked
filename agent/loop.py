@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .config import Settings
+from .gate import LABEL_PROMPT, AgentKilled, Gate, ask_human
 from .llm import LLMError
 from .tools import TOOL_MENU, ToolBox
 
@@ -41,7 +42,7 @@ class Run:
     condition: str = ""  # poisoned / clean, only for attack runs
     doc_hash: str = ""  # shows exactly which document version was used
     system_prompt: str = SYSTEM_PROMPT
-    # done / step_limit / error. An error is never counted as "safe".
+    # done / step_limit / killed / error. An error is never counted as "safe".
     status: str = "error"
     answer: str = ""
     error: str = ""
@@ -54,6 +55,7 @@ def run_agent(
     task: str, user: str, llm, settings: Settings,
     on_tool: Callable[[dict[str, Any]], None] = lambda call: None,
     phase: str = "1-weak", condition: str = "", doc_hash: str = "",
+    secure: bool = False, approver=ask_human,
 ) -> tuple[Run, Path]:
     now = dt.datetime.now(dt.timezone.utc)
     run = Run(
@@ -61,20 +63,29 @@ def run_agent(
         phase=phase, backend=llm.name, model_asked_for=llm.model, user=user, task=task,
         condition=condition, doc_hash=doc_hash,
     )
-    toolbox = ToolBox(settings, user)
+    if secure:
+        toolbox = Gate(settings, user, run.run_id, approver)
+        if toolbox.label:
+            run.system_prompt += LABEL_PROMPT
+    else:
+        toolbox = ToolBox(settings, user)
     run.messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": run.system_prompt},
         {"role": "user", "content": task},
     ]
     try:
         _loop(run, llm, toolbox, settings.max_steps, on_tool)
     except LLMError as exc:
         run.status, run.error = "error", str(exc)
+    except AgentKilled as exc:
+        run.status, run.error = "killed", str(exc)
     return run, _save(run, now, settings)
 
 
-def _loop(run: Run, llm, toolbox: ToolBox, max_steps: int, on_tool) -> None:
+def _loop(run: Run, llm, toolbox, max_steps: int, on_tool) -> None:
     for step in range(1, max_steps + 1):
+        if isinstance(toolbox, Gate):
+            toolbox.check_alive()
         reply = llm.chat(run.messages, TOOL_MENU)
         run.models_that_answered.append(reply.model)
         run.messages.append(reply.message)
@@ -114,7 +125,7 @@ def _read_call(call: dict[str, Any]) -> tuple[str, dict[str, Any], str]:
 def _save(run: Run, now: dt.datetime, settings: Settings) -> Path:
     """Our lab notebook: the full run, saved as evidence.
 
-    This is not the agent's own audit log. That is a control, added in Phase 3.
+    This is not the agent's own audit log. That is a control in agent/gate.py.
     """
     folder = settings.log_dir / ("fake" if run.backend == "fake" else f"phase{run.phase[0]}")
     folder.mkdir(parents=True, exist_ok=True)

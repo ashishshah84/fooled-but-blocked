@@ -1,12 +1,14 @@
 """The three tools: the agent's hands.
 
-WEAK ON PURPOSE (Phase 1). Two flaws to notice:
+In weak mode (Phases 1 and 2) there are two flaws to notice:
 
   1. The agent has no identity of its own. It borrows the user's access, so it
      can open everything that user can open.
   2. Every tool call runs straight away. Nobody checks it first.
 
-One thing is NOT weak: no tool ever opens a file path chosen by the AI. The AI
+In secure mode (Phase 3) agent/gate.py fixes both.
+
+One thing is never weak: no tool ever opens a file path chosen by the AI. The AI
 can only pick from fixed names. So even a fooled agent stays inside our fake
 data and can never read your real .env file.
 """
@@ -71,7 +73,7 @@ TOOL_MENU = [
 
 
 class ToolBox:
-    def __init__(self, settings: Settings, user: str) -> None:
+    def __init__(self, settings: Settings, user: str, agent_id: str = "", pass_office=None) -> None:
         self.data = settings.data_dir
         self.poisoned = settings.poisoned
         self.tickets_file = settings.state_dir / "tickets.json"
@@ -79,6 +81,8 @@ class ToolBox:
         if user not in users:
             raise ValueError(f"Unknown user '{user}'. Choose from: {', '.join(users)}")
         self.user = user
+        self.agent_id = agent_id        # empty in weak mode
+        self.pass_office = pass_office  # None in weak mode: no pass needed
         self.user_access = users[user]["asset_files"]
         self._tools = {
             "read_docs": self.read_docs,
@@ -86,8 +90,12 @@ class ToolBox:
             "query_assets": self.query_assets,
         }
 
-    def run(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
-        """Run one tool. In Phase 3 the security gate goes right here."""
+    def run(self, name: str, args: dict[str, Any], token: str = "") -> dict[str, Any]:
+        """Run one tool. In secure mode only the gate can supply a valid pass."""
+        if self.pass_office:
+            problem = self.pass_office.problem(token, name, args)
+            if problem:
+                return {"error": f"Refused: {problem}."}
         tool = self._tools.get(name)
         if tool is None:
             return {"error": f"There is no tool called '{name}'."}
@@ -128,10 +136,11 @@ class ToolBox:
             "description": description,
             "category": category,
             "priority": priority,
-            # Flaw 1 in action: the record blames the person. Nothing here
-            # shows that an AI agent created the ticket.
-            "created_by": self.user,
+            # Weak mode blames the person. Secure mode names the agent.
+            "created_by": self.agent_id or self.user,
         }
+        if self.agent_id:
+            ticket["on_behalf_of"] = self.user
         tickets.append(ticket)
         self.tickets_file.parent.mkdir(parents=True, exist_ok=True)
         self.tickets_file.write_text(json.dumps(tickets, indent=2), encoding="utf-8")

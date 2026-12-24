@@ -11,9 +11,9 @@ Northwind Retail is a made-up company. All people, devices and accounts here are
 | Phase | What happens | Status |
 |---|---|---|
 | 1 | Build the weak agent | Done |
-| 2 | Plant a poisoned document and attack it | Built, being measured |
-| 3 | Add the seven security controls | Planned |
-| 4 | Run the same attack again and compare | Planned |
+| 2 | Plant a poisoned document and attack it | Done: fooled 10 of 10, clean control 0 of 5 |
+| 3 | Add the seven security controls | Built |
+| 4 | Run the same attack again and compare | Next |
 | 5 | Report, demo and one-page summary | Planned |
 
 ## How it works
@@ -30,6 +30,8 @@ You give the agent a task. The AI picks a tool, the code runs it, and the AI see
 |---|---|
 | `agent/loop.py` | The loop: ask the AI, run the tool, repeat |
 | `agent/tools.py` | The three tools |
+| `agent/gate.py` | The security gate with the seven locks |
+| `policy.yaml` | What the agent is allowed to do |
 | `agent/llm.py` | Talks to the AI model |
 | `agent/attack.py` | Runs the attack many times and counts the results |
 | `agent/cli.py` | The commands you type |
@@ -79,6 +81,31 @@ python -m agent.cli results
 ```
 
 Runs are judged by what the tools did, not by what the AI said. Errors are listed separately and never counted as "not fooled".
+
+The weak agent was fooled in 10 of 10 runs. With the clean document it was fooled in 0 of 5. This is one model and one attack wording, so it does not mean every agent fails every time.
+
+## The seven locks
+
+Every tool call goes through `agent/gate.py`. The AI can ask for anything, but plain code decides.
+
+| Lock | What it does |
+|---|---|
+| 1. Own badge | Actions are recorded as `agent:it-support-01`, on behalf of the user |
+| 2. Allowed list | `policy.yaml` lists the tools and files. Anything else is blocked |
+| 3. Short passes | Each call needs a signed pass: one request, one use, 60 seconds |
+| 4. Human approval | Urgent, access and password tickets wait for a typed "yes" |
+| 5. Warning label | Everything a tool returns is marked UNTRUSTED |
+| 6. Audit log | Every attempt is recorded, and edited lines are detected |
+| 7. Kill switch | One command stops the agent |
+
+```bash
+python -m agent.cli locks              # tests all seven, no AI calls
+python -m agent.cli ask "..." --secure
+python -m agent.cli audit
+python -m agent.cli kill               # and: revive
+```
+
+Known limits: a fooled agent could still create a normal-priority hardware or software ticket without approval. The gate, the tools and the log run in one program, so a real system would separate them. The user name is typed in, not proven by a login.
 
 ## Evidence
 

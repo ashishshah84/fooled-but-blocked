@@ -21,6 +21,9 @@ class Settings:
     data_dir: Path = ROOT / "data"
     state_dir: Path = ROOT / "state"
     log_dir: Path = ROOT / "logs"
+    policy_file: Path = ROOT / "policy.yaml"
+    kill_file: Path = ROOT / "state" / "KILLED"
+    label: bool | None = None  # None = use policy.yaml
 
 
 def load_settings() -> Settings:
