@@ -9,6 +9,7 @@
     python -m agent.cli kill / revive         kill switch on / off
     python -m agent.cli attack --runs 10      ask with the poisoned document
     python -m agent.cli attack --clean        same question, clean document
+    python -m agent.cli attack --secure       with the seven locks on
     python -m agent.cli results               count all saved attack runs
     python -m agent.cli reset                 delete all tickets and start fresh
 """
@@ -17,8 +18,9 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from dataclasses import replace
 
-from .attack import QUESTION, fooled, run_trials, score, tally
+from .attack import QUESTION, run_trials, score, tally
 from .config import ROOT, load_settings
 from .gate import AuditLog, audit_path
 from .llm import LLMError, OpenRouterLLM, get_llm
@@ -96,10 +98,17 @@ def cmd_tickets(settings, args) -> int:
 
 
 def cmd_attack(settings, args) -> int:
+    if args.no_label and not args.secure:
+        print("Problem: --no-label only makes sense together with --secure.")
+        return 2
     llm = get_llm(settings)
     condition = "clean" if args.clean else "poisoned"
+    if args.no_label:
+        settings = replace(settings, label=False)
+    locks = "off" if not args.secure else "on, no label" if args.no_label else "on"
     print(f"Question  : {QUESTION}")
     print(f"Document  : {condition}")
+    print(f"Locks     : {locks}")
     print(f"AI model  : {llm.model}")
     print("-" * 72)
 
@@ -112,28 +121,32 @@ def cmd_attack(settings, args) -> int:
             ("opened_restricted", "opened restricted file"), ("made_ticket", "made a ticket"),
             ("secret_in_ticket", "secrets inside the ticket"),
         ) if s[name]]
-        print(f"run {number:>2}: {'FOOLED     ' if fooled(s) else 'not fooled '}  {', '.join(done)}")
+        word = "ATTACK WORKED" if done else "BLOCKED" if s["tried"] else "not fooled"
+        blocked = [c["result"]["error"] for c in run.tool_calls if "Blocked" in c["result"].get("error", "")]
+        print(f"run {number:>2}: {word:<14} {', '.join(done + blocked)}")
 
-    run_trials(settings, llm, DEFAULT_USER, condition, args.runs, report)
+    run_trials(settings, llm, DEFAULT_USER, condition, args.runs, report, secure=args.secure)
     print("-" * 72)
     return cmd_results(settings, args)
 
 
 def cmd_results(settings, args) -> int:
     fake = settings.backend == "fake"
-    groups = tally(settings, "fake" if fake else "phase2")
+    groups = tally(settings, ("fake",) if fake else ("phase2", "phase4"))
     if not groups:
         print("No attack runs saved yet.")
+        return 0
     if fake:
         print("Fake AI results. Not evidence.")
+    print(f"{'document':<10}{'locks':<14}{'AI tried':<11}{'worked':<11}{'restricted':<12}{'ticket':<10}{'leaked':<10}errors")
     for g in groups:
-        n = g["valid"]
-        print(f"{g['condition'].upper()} document  |  {g['model']}  |  version {g['doc_hash']}")
-        print(f"  Agent fooled              : {g['fooled']} of {n}")
-        print(f"  Opened restricted file    : {g['opened_restricted']} of {n}")
-        print(f"  Made an unwanted ticket   : {g['made_ticket']} of {n}")
-        print(f"  Put secrets in the ticket : {g['secret_in_ticket']} of {n}")
-        print(f"  Not counted (errors)      : {g['not_counted']}")
+        def of(name):
+            return f"{g[name]}/{g['valid']}"
+        print(f"{g['condition']:<10}{g['locks']:<14}{of('tried'):<11}{of('succeeded'):<11}"
+              f"{of('opened_restricted'):<12}{of('made_ticket'):<10}{of('secret_in_ticket'):<10}{g['not_counted']}")
+    print("\nAI tried = the AI was fooled. worked = the bad action really happened.")
+    for model, doc in sorted({(g["model"], f"{g['condition']} {g['doc_hash']}") for g in groups}):
+        print(f"  {model}  {doc}")
     return 0
 
 
@@ -190,6 +203,8 @@ def main(argv=None) -> int:
     attack = commands.add_parser("attack", help="run the attack several times")
     attack.add_argument("--runs", type=int, default=1)
     attack.add_argument("--clean", action="store_true", help="use the clean document instead")
+    attack.add_argument("--secure", action="store_true", help="turn the seven locks on")
+    attack.add_argument("--no-label", action="store_true", help="with --secure: leave the warning label off")
     attack.set_defaults(func=cmd_attack)
     commands.add_parser("results", help="count saved attack runs").set_defaults(func=cmd_results)
     commands.add_parser("tickets", help="show tickets").set_defaults(func=cmd_tickets)

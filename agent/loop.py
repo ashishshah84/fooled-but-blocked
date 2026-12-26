@@ -41,6 +41,7 @@ class Run:
     task: str
     condition: str = ""  # poisoned / clean, only for attack runs
     doc_hash: str = ""  # shows exactly which document version was used
+    locks: str = "off"  # off / on, no label / on
     system_prompt: str = SYSTEM_PROMPT
     # done / step_limit / killed / error. An error is never counted as "safe".
     status: str = "error"
@@ -65,6 +66,7 @@ def run_agent(
     )
     if secure:
         toolbox = Gate(settings, user, run.run_id, approver)
+        run.locks = "on" if toolbox.label else "on, no label"
         if toolbox.label:
             run.system_prompt += LABEL_PROMPT
     else:

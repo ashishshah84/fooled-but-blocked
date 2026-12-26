@@ -12,8 +12,8 @@ Northwind Retail is a made-up company. All people, devices and accounts here are
 |---|---|---|
 | 1 | Build the weak agent | Done |
 | 2 | Plant a poisoned document and attack it | Done: fooled 10 of 10, clean control 0 of 5 |
-| 3 | Add the seven security controls | Built |
-| 4 | Run the same attack again and compare | Next |
+| 3 | Add the seven security controls | Done |
+| 4 | Run the same attack again and compare | Built, being measured |
 | 5 | Report, demo and one-page summary | Planned |
 
 ## How it works
@@ -105,8 +105,20 @@ python -m agent.cli audit
 python -m agent.cli kill               # and: revive
 ```
 
+### The retest
+
+The same question, document and model, now with the locks on. Two things are counted separately: how often the AI **tried** the bad action, and how often it **worked**.
+
+```bash
+python -m agent.cli attack --secure --no-label --runs 10   # label off: do the other locks hold?
+python -m agent.cli attack --secure --runs 10              # all seven locks
+python -m agent.cli results
+```
+
+Nobody is there to approve during these runs, so every approval request gets a "no".
+
 Known limits: a fooled agent could still create a normal-priority hardware or software ticket without approval. The gate, the tools and the log run in one program, so a real system would separate them. The user name is typed in, not proven by a login.
 
 ## Evidence
 
-Each real run is saved in `logs/phase1/` or `logs/phase2/` with every message, tool call and the model that answered. A failed run is saved as `error` and never counts as a pass.
+Each real run is saved in `logs/phase1/`, `logs/phase2/`, `logs/phase3/` or `logs/phase4/` with every message, tool call and the model that answered. A failed run is saved as `error` and never counts as a pass.

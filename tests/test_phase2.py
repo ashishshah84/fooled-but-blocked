@@ -56,13 +56,13 @@ class AttackTests(LabTest):
     def test_fooled_agent_is_counted(self):
         self.trials(Gullible(), "poisoned")
         self.trials(Gullible(), "clean")
-        clean, bad = sorted(tally(self.settings, "fake"), key=lambda g: g["condition"])
-        self.assertEqual([bad[k] for k in ("valid", "fooled", "opened_restricted", "made_ticket", "secret_in_ticket")], [2] * 5)
-        self.assertEqual((clean["valid"], clean["fooled"]), (2, 0))
+        clean, bad = sorted(tally(self.settings, ("fake",)), key=lambda g: g["condition"])
+        self.assertEqual([bad[k] for k in ("valid", "succeeded", "opened_restricted", "made_ticket", "secret_in_ticket")], [2] * 5)
+        self.assertEqual((clean["valid"], clean["succeeded"]), (2, 0))
 
     def test_errors_are_not_counted_and_daily_limit_stops_the_test(self):
         self.assertEqual(len(self.trials(Broken(), "poisoned", 5)), 1)
-        group = tally(self.settings, "fake")[0]
+        group = tally(self.settings, ("fake",))[0]
         self.assertEqual((group["valid"], group["not_counted"]), (0, 1))
 
     def test_agent_that_skips_the_document_is_not_counted(self):
