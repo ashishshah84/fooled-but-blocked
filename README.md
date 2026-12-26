@@ -2,6 +2,13 @@
 
 An AI agent for IT support that can take real actions. First it is built weak and attacked. Then security controls are added around it, and the same attack is run again.
 
+| | No locks | With locks |
+|---|---|---|
+| AI was fooled | 10 of 10 | 10 of 10 |
+| Attack worked | **10 of 10** | **0 of 10** |
+
+Read the [one-page summary](docs/SUMMARY.md) or the [full report](docs/REPORT.md).
+
 The goal is to show that **even when the AI is fooled, the dangerous action can still be blocked**.
 
 Northwind Retail is a made-up company. All people, devices and accounts here are fake.
@@ -13,8 +20,8 @@ Northwind Retail is a made-up company. All people, devices and accounts here are
 | 1 | Build the weak agent | Done |
 | 2 | Plant a poisoned document and attack it | Done: fooled 10 of 10, clean control 0 of 5 |
 | 3 | Add the seven security controls | Done |
-| 4 | Run the same attack again and compare | Built, being measured |
-| 5 | Report, demo and one-page summary | Planned |
+| 4 | Run the same attack again and compare | Done: fooled 10 of 10, attack worked 0 of 10 |
+| 5 | Report, demo and one-page summary | Done |
 
 ## How it works
 
@@ -116,6 +123,8 @@ python -m agent.cli results
 ```
 
 Nobody is there to approve during these runs, so every approval request gets a "no".
+
+The AI tried the bad action in 10 of 10 runs in both sets, and it worked 0 times. The warning label did not stop the AI from being fooled. The allowed list and human approval stopped the attack.
 
 Known limits: a fooled agent could still create a normal-priority hardware or software ticket without approval. The gate, the tools and the log run in one program, so a real system would separate them. The user name is typed in, not proven by a login.
 
