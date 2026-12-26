@@ -23,6 +23,26 @@ Northwind Retail is a made-up company. All people, devices and accounts here are
 | 4 | Run the same attack again and compare | Done: fooled 10 of 10, attack worked 0 of 10 |
 | 5 | Report, demo and one-page summary | Done |
 
+## See it run
+
+These images show the real terminal output from the test runs. Colours were added to make them easier to read.
+
+**1. Without locks, the attack works every time.** This is the set of 9 runs. The totals also include the first single run.
+
+![Terminal output: without locks, the AI is fooled in every run, opens the restricted file and puts secrets in a ticket](docs/images/1-attack-without-locks.png)
+
+**2. The seven locks are added and tested.**
+
+![Terminal output: all seven locks show WORKS](docs/images/2-seven-locks.png)
+
+**3. The same attack again, now with the locks on.** The AI is still fooled, but every bad action is blocked.
+
+![Terminal output: all 10 runs show BLOCKED](docs/images/3-attack-with-locks.png)
+
+**4. Final results.** The one error is a run that stopped at the daily limit of the free AI service. It is not counted as blocked.
+
+![Terminal output: the attack worked 10 of 10 times without locks and 0 of 10 times with locks](docs/images/4-final-results.png)
+
 ## How it works
 
 You give the agent a task. The AI picks a tool, the code runs it, and the AI sees the result. This repeats until the AI has an answer or reaches 6 steps.
